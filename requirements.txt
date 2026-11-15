@@ -1,4 +1,4 @@
-pandas
-openpyxl
-xlrd
-streamlit
+pandas>=2.3.3
+openpyxl>=3.1.5
+xlrd>=2.0.2
+streamlit==1.50.0

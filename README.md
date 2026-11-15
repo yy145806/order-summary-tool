@@ -1,3 +1,14 @@
+---
+title: 电商订单汇总工具
+emoji: 📊
+colorFrom: blue
+colorTo: green
+sdk: streamlit
+sdk_version: 1.50.0
+app_file: app.py
+pinned: false
+---
+
 # Excel 订单汇总工具
 
 这是一个本地运行的 Excel 订单汇总工具。所有文件在本机 Python 进程中处理，不上传到服务器。
