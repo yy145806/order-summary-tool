@@ -20,6 +20,36 @@ streamlit run app.py
 
 浏览器打开 Streamlit 显示的本地地址即可使用。
 
+## 开发与测试环境
+
+运行应用依赖 `requirements.txt`。运行测试额外依赖 `requirements-dev.txt`，其中包含 pytest。建议使用项目自己的虚拟环境，不要污染系统 Python。
+
+macOS/Linux：
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt -r requirements-dev.txt
+pytest -q
+```
+
+Windows：
+
+```powershell
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt -r requirements-dev.txt
+pytest -q
+```
+
+基础验证命令：
+
+```bash
+python -m compileall .
+```
+
+如果当前环境没有 pandas 或 pytest，不得将完整测试标记为通过。应记录未运行的测试，并在安装依赖后重新运行 `pytest -q`。
+
 ## 出错时
 
 - 如果上传文件格式不支持，页面会显示具体文件名和原因。
