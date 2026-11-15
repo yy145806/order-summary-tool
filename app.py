@@ -25,7 +25,7 @@ if uploads:
     mappings = {}
     for index, sheet in enumerate(sheets):
         st.markdown(f"**{sheet.file_name} / {sheet.sheet_name}**（{len(sheet.frame)} 行）")
-        st.dataframe(sheet.frame.head(3), use_container_width=True, hide_index=True)
+        st.dataframe(sheet.frame.head(3).fillna(""), use_container_width=True, hide_index=True)
         options = ["（未指定）"] + sheet.headers
         defaults = build_mapping(sheet)
         mapping = {}

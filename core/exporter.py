@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from io import BytesIO
+from copy import copy
 import pandas as pd
 
 
@@ -48,7 +49,9 @@ def export_xlsx(data: pd.DataFrame, options: dict[str, object] | None = None) ->
             sheet.freeze_panes = "A2"
             sheet.auto_filter.ref = sheet.dimensions
             for cell in sheet[1]:
-                cell.font = cell.font.copy(bold=True)
+                header_font = copy(cell.font)
+                header_font.bold = True
+                cell.font = header_font
         detail = writer.book["汇总明细"]
         headers = {cell.value: cell.column for cell in detail[1]}
         if "金额" in headers:
