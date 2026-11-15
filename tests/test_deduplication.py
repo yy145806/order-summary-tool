@@ -34,3 +34,12 @@ def test_strategy_b_removes_later_same_order_product_row():
     result = apply_deduplication(data, strategy='B')
     assert len(kept_rows(result)) == 1
     assert (result['处理原因'] == '疑似重复被剔除').sum() == 1
+
+def test_strategy_b_merges_duplicate_amounts_into_kept_row():
+    import pandas as pd
+    from decimal import Decimal
+    data = pd.DataFrame({'订单号':['1','1'], '商品名称':['A','A'], '平台':['P','P'], '退款/状态':['',''], '来源行号':[2,3], '金额':[Decimal('10.00'), Decimal('10.00')]})
+    result = apply_deduplication(data, strategy='B')
+    kept = kept_rows(result)
+    assert len(kept) == 1
+    assert kept.iloc[0]['金额'] == Decimal('20.00')

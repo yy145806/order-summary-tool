@@ -49,6 +49,12 @@ def apply_deduplication(
         candidate = result["疑似重复"] & (result["处理结果"] != "剔除")
         # 保留每组第一行，删除其余同键行；退款行按上面的独立选项处理。
         duplicate_after_first = candidate & result.duplicated("去重键", keep="first")
+        if "金额" in result:
+            for key, group in result.loc[candidate].groupby("去重键", sort=False):
+                first_index = group.index[0]
+                amounts = [value for value in group["金额"] if value is not None and not pd.isna(value)]
+                if len(amounts) > 1:
+                    result.loc[first_index, "金额"] = sum(amounts, start=amounts[0] - amounts[0])
         result.loc[duplicate_after_first, "处理结果"] = "剔除"
         result.loc[duplicate_after_first, "处理原因"] = "疑似重复被剔除"
     return result
