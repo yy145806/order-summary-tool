@@ -7,7 +7,7 @@ from core.cleaning import normalize_sheets
 from core.deduplication import apply_deduplication, kept_rows
 
 def test_default_retains_split_rows():
-    paths = [Path('/Users/Admin/Documents/Codex/项目/table_20261109.xlsx'), Path('/Users/Admin/Documents/Codex/项目/table_20261109(1).xlsx')]
+    paths = [Path(__file__).parent / 'fixtures' / 'orders_split_rows.xlsx']
     sheets = read_uploaded_files(paths)
     mappings = {(s.file_name, s.sheet_name): build_mapping(s) for s in sheets}
     data = normalize_sheets(sheets, mappings)

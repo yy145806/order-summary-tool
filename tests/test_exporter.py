@@ -8,7 +8,7 @@ from core.deduplication import apply_deduplication, kept_rows
 from core.exporter import build_statistics, export_xlsx
 
 def test_export_has_content():
-    paths = [Path('/Users/Admin/Documents/Codex/项目/table_20261109.xlsx'), Path('/Users/Admin/Documents/Codex/项目/table_20261109(1).xlsx')]
+    paths = [Path(__file__).parent / 'fixtures' / 'orders_cleaning_cases.xlsx']
     sheets = read_uploaded_files(paths)
     mappings = {(s.file_name, s.sheet_name): build_mapping(s) for s in sheets}
     data = kept_rows(apply_deduplication(normalize_sheets(sheets, mappings)))

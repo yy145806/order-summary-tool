@@ -5,8 +5,8 @@ from core.reader import read_uploaded_files
 from core.fields import build_mapping
 from core.cleaning import normalize_sheets
 
-def test_cleaning_real_files():
-    paths = [Path('/Users/Admin/Documents/Codex/项目/table_20261109.xlsx'), Path('/Users/Admin/Documents/Codex/项目/table_20261109(1).xlsx')]
+def test_cleaning_fixture_cases():
+    paths = [Path(__file__).parent / 'fixtures' / 'orders_cleaning_cases.xlsx']
     sheets = read_uploaded_files(paths)
     mappings = {(s.file_name, s.sheet_name): build_mapping(s) for s in sheets}
     result = normalize_sheets(sheets, mappings)
