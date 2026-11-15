@@ -41,17 +41,20 @@ def normalize_header(header: object) -> str:
 def recognize_fields(headers: list[str]) -> dict[str, str]:
     """先精确匹配，再做唯一的包含匹配。"""
     config = load_field_config()
-    aliases = config["fields"]
+    aliases = config
     normalized = {normalize_header(h): h for h in headers}
     matches: dict[str, str] = {}
     for standard, field_aliases in aliases.items():
         exact = [normalized[normalize_header(alias)] for alias in field_aliases if normalize_header(alias) in normalized]
-        candidates = exact
-        if not candidates:
-            contains = [original for key, original in normalized.items() if any(normalize_header(alias) in key for alias in field_aliases)]
-            candidates = contains if len(set(contains)) == 1 else []
-        if len(candidates) == 1:
-            matches[standard] = candidates[0]
+        if exact:
+            matches[standard] = exact[0]
+            continue
+        for alias in field_aliases:
+            normalized_alias = normalize_header(alias)
+            contains = [original for key, original in normalized.items() if normalized_alias in key]
+            if contains:
+                matches[standard] = contains[0]
+                break
     return matches
 
 
