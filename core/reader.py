@@ -4,19 +4,20 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO, Iterable
+import json
+import unicodedata
 
 import pandas as pd
 
 
 SUPPORTED_SUFFIXES = {".xlsx", ".xls"}
-FIELD_ALIASES = {
-    "订单号": {"订单号", "订单编号", "订单号", "交易单号"},
-    "下单日期": {"下单日期", "下单时间", "订单创建时间"},
-    "金额": {"金额", "订单金额", "实付金额", "买家实付金额"},
-    "商品名称": {"商品名称", "商品标题", "商品名", "宝贝名称"},
-    "平台": {"平台", "来源平台", "订单平台"},
-    "退款/状态": {"订单状态", "退款状态", "状态"},
-}
+CONFIG_PATH = Path(__file__).resolve().parents[1] / "config" / "field_aliases.json"
+
+
+def load_field_config() -> dict:
+    """加载字段别名和平台模板配置。"""
+    with CONFIG_PATH.open(encoding="utf-8") as stream:
+        return json.load(stream)
 
 
 @dataclass
@@ -31,16 +32,24 @@ class SheetData:
 
 
 def normalize_header(header: object) -> str:
-    """标准化表头，去除首尾空白、换行并统一大小写。"""
-    return " ".join(str(header).replace("\n", " ").replace("\r", " ").split()).casefold()
+    """标准化表头，统一全角半角、空白、大小写和常见单位后缀。"""
+    value = unicodedata.normalize("NFKC", str(header)).replace("\n", "").replace("\r", "")
+    value = "".join(value.split()).casefold()
+    return value.removesuffix("（元）").removesuffix("(元)").removesuffix("元")
 
 
 def recognize_fields(headers: list[str]) -> dict[str, str]:
-    """按别名字典识别标准字段；歧义字段不静默选择，留给界面手动确认。"""
+    """先精确匹配，再做唯一的包含匹配。"""
+    config = load_field_config()
+    aliases = config["fields"]
     normalized = {normalize_header(h): h for h in headers}
     matches: dict[str, str] = {}
-    for standard, aliases in FIELD_ALIASES.items():
-        candidates = [original for alias in aliases if (original := normalized.get(normalize_header(alias)))]
+    for standard, field_aliases in aliases.items():
+        exact = [normalized[normalize_header(alias)] for alias in field_aliases if normalize_header(alias) in normalized]
+        candidates = exact
+        if not candidates:
+            contains = [original for key, original in normalized.items() if any(normalize_header(alias) in key for alias in field_aliases)]
+            candidates = contains if len(set(contains)) == 1 else []
         if len(candidates) == 1:
             matches[standard] = candidates[0]
     return matches
