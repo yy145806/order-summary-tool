@@ -58,6 +58,25 @@ def recognize_fields(headers: list[str]) -> dict[str, str]:
     return matches
 
 
+def mapping_status(sheet: SheetData) -> dict:
+    """返回自动识别状态，供界面决定是否显示手动映射向导。"""
+    from .fields import REQUIRED_FIELDS
+
+    missing = [field for field in REQUIRED_FIELDS if field not in sheet.field_matches]
+    return {
+        "status": "needs_mapping" if missing else "ready",
+        "missing_fields": missing,
+        "detected_mapping": dict(sheet.field_matches),
+        "source_headers": list(sheet.headers),
+    }
+
+
+def apply_manual_mapping(df: pd.DataFrame, final_mapping_dict: dict[str, str]) -> pd.DataFrame:
+    """按“标准字段 -> 源列名”映射重命名数据列，返回副本。"""
+    source_to_standard = {source: standard for standard, source in final_mapping_dict.items() if source}
+    return df.rename(columns=source_to_standard).copy()
+
+
 def _read_excel(source: str | Path | BinaryIO, file_name: str) -> dict[str, pd.DataFrame]:
     """读取一个 Excel 文件的所有工作表，返回“工作表名 -> DataFrame”。"""
     suffix = Path(file_name).suffix.lower()

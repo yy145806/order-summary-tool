@@ -31,7 +31,7 @@ if uploads:
         mapping = {}
         auto_missing = [field for field in REQUIRED_FIELDS if not defaults.get(field)]
         if auto_missing:
-            st.warning(f"自动识别未完成：{', '.join(auto_missing)}。请展开下方设置手动指定。")
+            st.warning(f"自动识别未找全字段，请手动指定以下列对应的表头：{', '.join(auto_missing)}")
         else:
             matched = "、".join(f"{field}→{defaults[field]}" for field in (*REQUIRED_FIELDS, *OPTIONAL_FIELDS) if defaults.get(field))
             st.success(f"已自动识别：{matched}")
@@ -46,6 +46,8 @@ if uploads:
         for field in (*REQUIRED_FIELDS, *OPTIONAL_FIELDS):
             mapping.setdefault(field, defaults.get(field))
         result = validate_field_mapping(mapping, sheet.headers)
+        if auto_missing and not st.button("确认映射并继续处理", key=f"confirm_mapping_{index}"):
+            confirmed = False
         if not result.valid:
             confirmed = False
             for error in result.errors:
