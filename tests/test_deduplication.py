@@ -20,3 +20,17 @@ def test_can_remove_duplicate_key_rows():
     data = pd.DataFrame({'订单号':['1','1'], '商品名称':[' A ','A'], '平台':['P','P'], '退款/状态':['','']})
     result = apply_deduplication(data, retain_split_rows=False)
     assert len(kept_rows(result)) == 1
+
+def test_strategy_a_keeps_same_order_product_rows():
+    import pandas as pd
+    data = pd.DataFrame({'订单号':['1','1'], '商品名称':['A','A'], '平台':['P','P'], '退款/状态':['',''], '来源行号':[2,3]})
+    result = apply_deduplication(data, strategy='A')
+    assert len(kept_rows(result)) == 2
+    assert result['疑似重复'].all()
+
+def test_strategy_b_removes_later_same_order_product_row():
+    import pandas as pd
+    data = pd.DataFrame({'订单号':['1','1'], '商品名称':['A','A'], '平台':['P','P'], '退款/状态':['',''], '来源行号':[2,3]})
+    result = apply_deduplication(data, strategy='B')
+    assert len(kept_rows(result)) == 1
+    assert (result['处理原因'] == '疑似重复被剔除').sum() == 1

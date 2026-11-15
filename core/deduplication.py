@@ -21,6 +21,7 @@ def apply_deduplication(
     *,
     retain_refunds: bool = True,
     retain_split_rows: bool = True,
+    strategy: str | None = None,
 ) -> pd.DataFrame:
     """标记并按选项过滤疑似重复行，默认保留退款和拆单行。"""
     result = data.copy()
@@ -29,6 +30,8 @@ def apply_deduplication(
     result["退款行"] = result.get("退款/状态", pd.Series("", index=result.index)).map(_is_refund)
     # 退款与销售分开比较，避免同一订单的退款行覆盖正常销售行。
     result["比较组"] = result["退款行"].map({True: "退款", False: "销售"})
+    source_row = result["来源行号"] if "来源行号" in result else pd.Series(result.index + 2, index=result.index)
+    result["唯一键"] = platform + "|" + result["订单号"].fillna("").astype(str) + "|" + result["商品匹配键"] + "|" + result["比较组"] + "|" + source_row.astype(str)
     result["去重键"] = platform + "|" + result["订单号"].fillna("").astype(str) + "|" + result["商品匹配键"] + "|" + result["比较组"]
     result["疑似重复"] = result["去重键"].duplicated(keep=False) & result["订单号"].notna() & result["订单号"].ne("") & result["商品匹配键"].ne("")
     result["处理结果"] = "保留"
@@ -41,12 +44,13 @@ def apply_deduplication(
         mask = result["退款行"]
         result.loc[mask, "处理结果"] = "剔除"
         result.loc[mask, "处理原因"] = "用户选择剔除退款行"
-    if not retain_split_rows:
+    remove_duplicates = strategy == "B" or (strategy is None and not retain_split_rows)
+    if remove_duplicates:
         candidate = result["疑似重复"] & (result["处理结果"] != "剔除")
         # 保留每组第一行，删除其余同键行；退款行按上面的独立选项处理。
         duplicate_after_first = candidate & result.duplicated("去重键", keep="first")
         result.loc[duplicate_after_first, "处理结果"] = "剔除"
-        result.loc[duplicate_after_first, "处理原因"] = "用户选择不保留同订单同商品的重复行"
+        result.loc[duplicate_after_first, "处理原因"] = "疑似重复被剔除"
     return result
 
 

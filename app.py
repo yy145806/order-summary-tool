@@ -68,7 +68,8 @@ if uploads:
         st.write(f"已合并 {len(normalized)} 行，来源信息已保留。")
         retain_split = st.checkbox("保留拆单/同键多行", value=True)
         retain_refunds = st.checkbox("保留退款行", value=True)
-        processed = apply_deduplication(normalized, retain_refunds=retain_refunds, retain_split_rows=retain_split)
+        dedup_strategy = st.radio("疑似重复处理策略", ["A：保留所有疑似重复行", "B：剔除完全相同的疑似重复行"], index=0)
+        processed = apply_deduplication(normalized, retain_refunds=retain_refunds, retain_split_rows=retain_split, strategy="B" if dedup_strategy.startswith("B") else "A")
         duplicate_count = int(processed["疑似重复"].sum())
         st.info(f"疑似重复组涉及 {duplicate_count} 行；默认只标记，不自动删除。")
         if not retain_split or not retain_refunds:
