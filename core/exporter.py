@@ -13,12 +13,12 @@ def build_statistics(data: pd.DataFrame) -> pd.DataFrame:
     order_key = kept["平台"].fillna("").astype(str) + "|" + kept["订单号"].fillna("").astype(str)
     valid_order = kept["订单号"].notna() & kept["订单号"].ne("")
     total_orders = order_key[valid_order].nunique()
-    total_amount = kept.loc[valid_amount, "金额"].sum()
-    refund_amount = kept.loc[valid_amount & kept["退款行"], "金额"].sum() if "退款行" in kept else 0
+    total_amount = sum(kept.loc[valid_amount, "金额"], start=0)
+    refund_amount = sum(kept.loc[valid_amount & kept["退款行"], "金额"], start=0) if "退款行" in kept else 0
     rows = [
         {"统计项": "总订单数", "数值": int(total_orders), "备注": "按平台+订单号去重计数"},
-        {"统计项": "有效金额合计（含退款）", "数值": round(float(total_amount), 2), "备注": "仅计入金额有效的保留行，已包含退款行"},
-        {"统计项": "其中退款金额", "数值": round(float(refund_amount), 2), "备注": "退款行金额合计，已计入有效金额合计"},
+        {"统计项": "有效金额合计（含退款）", "数值": total_amount, "备注": "仅计入金额有效的保留行，已包含退款行"},
+        {"统计项": "其中退款金额", "数值": refund_amount, "备注": "退款行金额合计，已计入有效金额合计"},
         {"统计项": "异常金额行数", "数值": int((~valid_amount).sum()), "备注": "异常行仍保留在明细中"},
         {"统计项": "缺订单号行数", "数值": int((~valid_order).sum()), "备注": "单独报告，不计入订单数"},
         {"统计项": "疑似重复组数", "数值": int(data.loc[data["疑似重复"], "去重键"].nunique()) if "疑似重复" in data else 0, "备注": "按去重键计数"},
@@ -38,6 +38,7 @@ def export_xlsx(data: pd.DataFrame, options: dict[str, object] | None = None) ->
     stats = build_statistics(data)
     detail_columns = [c for c in data.columns if c not in {"商品匹配键", "去重键", "比较组"}]
     records = data[[c for c in ["来源文件", "来源工作表", "来源行号", "处理结果", "处理原因", "疑似重复"] if c in data.columns]]
+    amount_detail = data[[c for c in ["订单号", "来源文件", "来源行号", "原始金额", "金额", "金额状态", "金额校验说明"] if c in data.columns]].rename(columns={"金额": "解析金额", "金额校验说明": "异常原因"})
     if options:
         option_rows = pd.DataFrame([{"记录类型": "本次选项", "字段": k, "内容": str(v)} for k, v in options.items()])
         records = pd.concat([option_rows, records.rename(columns={"来源文件": "字段"})], ignore_index=True, sort=False)
@@ -45,6 +46,7 @@ def export_xlsx(data: pd.DataFrame, options: dict[str, object] | None = None) ->
         data[detail_columns].to_excel(writer, sheet_name="汇总明细", index=False)
         stats.to_excel(writer, sheet_name="统计", index=False)
         records.to_excel(writer, sheet_name="处理记录", index=False)
+        amount_detail.to_excel(writer, sheet_name="金额校验明细", index=False)
         for sheet in writer.book.worksheets:
             sheet.freeze_panes = "A2"
             sheet.auto_filter.ref = sheet.dimensions

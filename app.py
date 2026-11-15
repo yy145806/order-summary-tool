@@ -12,6 +12,7 @@ from core.exporter import build_statistics, export_xlsx
 st.set_page_config(page_title="订单汇总工具", page_icon="📦", layout="wide")
 st.title("Excel 订单汇总工具")
 st.caption("上传 → 字段确认 → 去重选项 → 预览与导出。文件只在本机处理。")
+st.info("统计口径说明：有效金额 = 订单实付金额 - 退款金额；标记为‘异常’的行不参与销售额汇总，请下载明细表自行核对；退款行默认不计入有效销售额。")
 
 uploads = st.file_uploader("① 上传订单文件（可多选）", type=["xlsx", "xls", "csv"], accept_multiple_files=True)
 if uploads:

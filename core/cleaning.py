@@ -11,21 +11,36 @@ from .fields import REQUIRED_FIELDS
 from .reader import SheetData
 
 
-def clean_amount(value: object) -> tuple[float | None, str | None]:
-    """清洗金额，返回(数值, 异常说明)。无法明确判断时不强行提取数字。"""
+def parse_amount(value: object) -> Decimal | None:
+    """解析金额为 Decimal。空值和无法解析文本返回 None。"""
     if pd.isna(value) or str(value).strip() == "":
-        return None, "金额为空"
-    text = str(value).strip().replace("，", ",")
-    if re.search(r"[待约左右]|退款", text):
-        return None, f"金额格式无法确认：{text}"
-    normalized = re.sub(r"^(人民币|RMB|CNY|¥|￥)\s*", "", text, flags=re.I)
-    if not re.fullmatch(r"[-+]?\d{1,3}(?:,\d{3})*(?:\.\d+)?|[-+]?\d+(?:\.\d+)?", normalized):
-        return None, f"金额格式无法确认：{text}"
+        return None
+    text = str(value).strip().replace("，", ",").replace("（", "(").replace("）", ")")
+    if re.search(r"待付款|待定|约|左右|退款", text):
+        return None
+    if "," in text and not re.fullmatch(r"[-+]?\d{1,3}(?:,\d{3})+(?:\.\d+)?", text.replace("人民币", "").replace("￥", "").replace("¥", "").replace("元", "").strip()):
+        return None
+    negative_parentheses = text.startswith("(") and text.endswith(")")
+    normalized = re.sub(r"(人民币|RMB|CNY|¥|￥|元|,|\s)", "", text, flags=re.I)
+    if negative_parentheses:
+        normalized = normalized[1:-1]
+    if not re.fullmatch(r"[-+]?\d+(?:\.\d+)?", normalized):
+        return None
     try:
         amount = Decimal(normalized.replace(",", "")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     except InvalidOperation:
-        return None, f"金额格式无法确认：{text}"
-    return float(amount), None
+        return None
+    return -amount if negative_parentheses else amount
+
+
+def clean_amount(value: object) -> tuple[Decimal | None, str | None]:
+    """清洗金额，返回 Decimal 数值和异常说明。"""
+    parsed = parse_amount(value)
+    if parsed is not None:
+        return parsed, None
+    if pd.isna(value) or str(value).strip() == "":
+        return None, "金额为空"
+    return None, f"金额格式无法确认：{value}"
 
 
 def _normalize_order(value: object) -> str | None:
@@ -49,6 +64,7 @@ def normalize_sheet(sheet: SheetData, mapping: dict[str, str | None]) -> pd.Data
     result["金额"] = amounts.map(lambda item: item[0])
     result["金额校验说明"] = amounts.map(lambda item: item[1])
     result["金额异常"] = result["金额校验说明"]
+    result["金额状态"] = amounts.map(lambda item: "金额异常" if item[1] else ("退款/负数" if item[0] is not None and item[0] < 0 else "正常"))
     platform_col = mapping.get("平台")
     status_col = mapping.get("退款/状态")
     result["平台"] = frame[platform_col].astype(str).str.strip() if platform_col else ""
