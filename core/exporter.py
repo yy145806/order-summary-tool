@@ -3,12 +3,15 @@ from __future__ import annotations
 
 from io import BytesIO
 from copy import copy
+from zipfile import ZipFile, ZIP_DEFLATED
+import json
+from datetime import datetime
 import pandas as pd
 
 
 def build_statistics(data: pd.DataFrame) -> pd.DataFrame:
     """按最终保留明细计算总订单数、有效金额和各平台订单数。"""
-    kept = data[data["处理结果"].eq("保留")] if "处理结果" in data else data
+    kept = data[(data["处理结果"].eq("保留")) & (~data.get("无效订单", False))] if "处理结果" in data else data
     valid_amount = kept["金额"].notna()
     order_key = kept["平台"].fillna("").astype(str) + "|" + kept["订单号"].fillna("").astype(str)
     valid_order = kept["订单号"].notna() & kept["订单号"].ne("")
@@ -17,12 +20,13 @@ def build_statistics(data: pd.DataFrame) -> pd.DataFrame:
     refund_amount = sum(kept.loc[valid_amount & kept["退款行"], "金额"], start=0) if "退款行" in kept else 0
     rows = [
         {"统计项": "总订单数", "数值": int(total_orders), "备注": "按平台+订单号去重计数"},
-        {"统计项": "有效金额合计（含退款）", "数值": total_amount, "备注": "仅计入金额有效的保留行，已包含退款行"},
+        {"统计项": "净销售额（已扣除退款）", "数值": total_amount, "备注": "已排除取消、待付款和未付款订单"},
         {"统计项": "其中退款金额", "数值": refund_amount, "备注": "退款行金额合计，已计入有效金额合计"},
         {"统计项": "异常金额行数", "数值": int((~valid_amount).sum()), "备注": "异常行仍保留在明细中"},
         {"统计项": "缺订单号行数", "数值": int((~valid_order).sum()), "备注": "单独报告，不计入订单数"},
         {"统计项": "疑似重复组数", "数值": int(data.loc[data["疑似重复"], "去重键"].nunique()) if "疑似重复" in data else 0, "备注": "按去重键计数"},
         {"统计项": "被剔除行数", "数值": int((data["处理结果"] == "删除").sum()) if "处理结果" in data else 0, "备注": "按本次删除选项统计"},
+        {"统计项": "无效订单数（取消/待付款）", "数值": int(data["无效订单"].sum()) if "无效订单" in data else 0, "备注": "保留明细用于追溯，不计入统计"},
     ]
     for platform, group in kept.groupby("平台", dropna=False):
         platform_name = str(platform) if str(platform).strip() else "未识别平台"
@@ -60,4 +64,16 @@ def export_xlsx(data: pd.DataFrame, options: dict[str, object] | None = None) ->
             for cell in detail.iter_cols(min_col=headers["金额"], max_col=headers["金额"], min_row=2):
                 for value_cell in cell:
                     value_cell.number_format = "0.00"
+    return output.getvalue()
+
+def export_result_zip(data: pd.DataFrame, mappings: dict, version: str = "0.1.0") -> bytes:
+    """导出汇总表、异常行、字段映射和处理日志。"""
+    output = BytesIO()
+    abnormal = data[data["金额异常"].notna() | data["疑似重复"] | data.get("无效订单", False)]
+    with ZipFile(output, "w", ZIP_DEFLATED) as archive:
+        archive.writestr("汇总表.xlsx", export_xlsx(data))
+        buffer = BytesIO(); abnormal.to_excel(buffer, index=False)
+        archive.writestr("异常行.xlsx", buffer.getvalue())
+        archive.writestr("字段映射.json", json.dumps(mappings, ensure_ascii=False, indent=2))
+        archive.writestr("处理日志.txt", f"版本号：{version}\n行数：{len(data)}\n生成时间：{datetime.now().isoformat()}\n")
     return output.getvalue()

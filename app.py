@@ -7,7 +7,7 @@ from core.fields import OPTIONAL_FIELDS, REQUIRED_FIELDS, build_mapping, validat
 from core.reader import read_uploaded_files
 from core.cleaning import normalize_sheets
 from core.deduplication import apply_deduplication, kept_rows
-from core.exporter import build_statistics, export_xlsx
+from core.exporter import build_statistics, export_result_zip, export_xlsx
 
 st.set_page_config(page_title="订单汇总工具", page_icon="📦", layout="wide")
 st.title("Excel 订单汇总工具")
@@ -16,6 +16,9 @@ st.info("统计口径说明：有效金额 = 订单实付金额 - 退款金额�
 
 uploads = st.file_uploader("① 上传订单文件（可多选）", type=["xlsx", "xls", "csv"], accept_multiple_files=True)
 if uploads:
+    if sum(getattr(upload, "size", 0) for upload in uploads) > 20 * 1024 * 1024:
+        st.error("文件总大小超过 20MB，请拆分文件或本地运行。")
+        st.stop()
     try:
         sheets = read_uploaded_files(uploads)
     except RuntimeError as exc:
@@ -59,6 +62,9 @@ if uploads:
         st.session_state["field_mappings"] = mappings
         st.subheader("③ 去重选项")
         normalized = normalize_sheets(sheets, mappings)
+        if len(normalized) > 50000:
+            st.error("数据行数超过 5 万行，请拆分文件或本地运行。")
+            st.stop()
         st.write(f"已合并 {len(normalized)} 行，来源信息已保留。")
         retain_split = st.checkbox("保留拆单/同键多行", value=True)
         retain_refunds = st.checkbox("保留退款行", value=True)
@@ -80,5 +86,6 @@ if uploads:
             st.subheader("④ 预览与导出")
             st.dataframe(build_statistics(current), use_container_width=True, hide_index=True)
             st.download_button("下载汇总 Excel", data=export_xlsx(current, {"保留拆单/同键多行": retain_split, "保留退款行": retain_refunds}), file_name="订单汇总.xlsx", mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+            st.download_button("下载全套结果 ZIP", data=export_result_zip(processed, mappings), file_name="订单汇总结果.zip", mime="application/zip")
 else:
     st.info("请先上传一个或多个订单文件。")

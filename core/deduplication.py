@@ -33,15 +33,19 @@ def apply_deduplication(
     result["疑似重复"] = result["去重键"].duplicated(keep=False) & result["订单号"].notna() & result["订单号"].ne("") & result["商品匹配键"].ne("")
     result["处理结果"] = "保留"
     result["处理原因"] = ""
+    if "无效订单" in result:
+        invalid = result["无效订单"]
+        result.loc[invalid, "处理结果"] = "剔除"
+        result.loc[invalid, "处理原因"] = result.loc[invalid, "无效订单原因"]
     if not retain_refunds:
         mask = result["退款行"]
-        result.loc[mask, "处理结果"] = "删除"
+        result.loc[mask, "处理结果"] = "剔除"
         result.loc[mask, "处理原因"] = "用户选择剔除退款行"
     if not retain_split_rows:
-        candidate = result["疑似重复"] & (result["处理结果"] != "删除")
+        candidate = result["疑似重复"] & (result["处理结果"] != "剔除")
         # 保留每组第一行，删除其余同键行；退款行按上面的独立选项处理。
         duplicate_after_first = candidate & result.duplicated("去重键", keep="first")
-        result.loc[duplicate_after_first, "处理结果"] = "删除"
+        result.loc[duplicate_after_first, "处理结果"] = "剔除"
         result.loc[duplicate_after_first, "处理原因"] = "用户选择不保留同订单同商品的重复行"
     return result
 

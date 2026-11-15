@@ -69,6 +69,9 @@ def normalize_sheet(sheet: SheetData, mapping: dict[str, str | None]) -> pd.Data
     status_col = mapping.get("退款/状态")
     result["平台"] = frame[platform_col].astype(str).str.strip() if platform_col else ""
     result["退款/状态"] = frame[status_col].astype(str).str.strip() if status_col else ""
+    invalid_words = r"已取消|待付款|未付款|交易关闭"
+    result["无效订单"] = result["退款/状态"].str.contains(invalid_words, regex=True, na=False)
+    result["无效订单原因"] = result["退款/状态"].where(result["无效订单"], "").map(lambda value: f"状态为{value}" if value else "")
     result["日期异常"] = result["下单日期"].isna().map(lambda bad: "日期为空或无法识别" if bad else None)
     result["来源文件"] = sheet.file_name
     result["来源工作表"] = sheet.sheet_name
