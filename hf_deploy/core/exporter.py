@@ -25,7 +25,7 @@ def build_statistics(data: pd.DataFrame) -> pd.DataFrame:
         {"统计项": "异常金额行数", "数值": int((~valid_amount).sum()), "备注": "异常行仍保留在明细中"},
         {"统计项": "缺订单号行数", "数值": int((~valid_order).sum()), "备注": "单独报告，不计入订单数"},
         {"统计项": "疑似重复组数", "数值": int(data.loc[data["疑似重复"], "去重键"].nunique()) if "疑似重复" in data else 0, "备注": "按去重键计数"},
-        {"统计项": "被剔除行数", "数值": int((data["处理结果"] == "删除").sum()) if "处理结果" in data else 0, "备注": "按本次删除选项统计"},
+        {"统计项": "被剔除行数", "数值": int((data["处理结果"].isin(["删除", "剔除"])).sum()) if "处理结果" in data else 0, "备注": "按本次删除选项统计"},
         {"统计项": "无效订单数（取消/待付款）", "数值": int(data["无效订单"].sum()) if "无效订单" in data else 0, "备注": "保留明细用于追溯，不计入统计"},
     ]
     for platform, group in kept.groupby("平台", dropna=False):
@@ -74,6 +74,6 @@ def export_result_zip(data: pd.DataFrame, mappings: dict, version: str = "0.1.0"
         archive.writestr("汇总表.xlsx", export_xlsx(data))
         buffer = BytesIO(); abnormal.to_excel(buffer, index=False)
         archive.writestr("异常行.xlsx", buffer.getvalue())
-        archive.writestr("字段映射.json", json.dumps(mappings, ensure_ascii=False, indent=2))
+        archive.writestr("字段映射.json", json.dumps([{"来源文件": key[0], "来源工作表": key[1], "字段映射": value} for key, value in mappings.items()], ensure_ascii=False, indent=2))
         archive.writestr("处理日志.txt", f"版本号：{version}\n行数：{len(data)}\n生成时间：{datetime.now().isoformat()}\n")
     return output.getvalue()

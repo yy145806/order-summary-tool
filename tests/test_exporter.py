@@ -16,3 +16,13 @@ def test_export_has_content():
     blob = export_xlsx(data)
     assert len(blob) > 1000
     assert "总订单数" in stats["统计项"].tolist()
+
+def test_zip_accepts_actual_mapping_keys():
+    import io, json, zipfile
+    from core.exporter import export_result_zip
+    sheets = read_uploaded_files([Path(__file__).parent / 'fixtures' / 'orders_cleaning_cases.xlsx'])
+    mappings = {(s.file_name, s.sheet_name): build_mapping(s) for s in sheets}
+    data = apply_deduplication(normalize_sheets(sheets, mappings))
+    with zipfile.ZipFile(io.BytesIO(export_result_zip(data, mappings))) as archive:
+        assert set(archive.namelist()) == {'汇总表.xlsx', '异常行.xlsx', '字段映射.json', '处理日志.txt'}
+        assert json.loads(archive.read('字段映射.json'))[0]['字段映射']

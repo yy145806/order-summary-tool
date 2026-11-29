@@ -11,7 +11,7 @@ from core.exporter import build_statistics, export_result_zip, export_xlsx
 
 st.set_page_config(page_title="订单汇总工具", page_icon="📦", layout="wide")
 st.title("Excel 订单汇总工具")
-st.caption("上传 → 字段确认 → 去重选项 → 预览与导出。文件只在本机处理。")
+st.caption("上传 → 字段确认 → 去重选项 → 预览与导出。文件上传至当前服务的会话内存中处理。")
 st.info("统计口径说明：有效金额 = 订单实付金额 - 退款金额；标记为‘异常’的行不参与销售额汇总，请下载明细表自行核对；退款行默认不计入有效销售额。")
 
 uploads = st.file_uploader("① 上传订单文件（可多选）", type=["xlsx", "xls", "csv"], accept_multiple_files=True)
@@ -50,8 +50,13 @@ if uploads:
         for field in (*REQUIRED_FIELDS, *OPTIONAL_FIELDS):
             mapping.setdefault(field, defaults.get(field))
         result = validate_field_mapping(mapping, sheet.headers)
-        if auto_missing and not st.button("确认映射并继续处理", key=f"confirm_mapping_{index}"):
-            confirmed = False
+        mapping_signature = (sheet.frame.to_csv(index=False), tuple(mapping.items()))
+        confirmation_key = f"confirmed_mapping_{index}"
+        if auto_missing:
+            if st.button("确认映射并继续处理", key=f"confirm_mapping_{index}") and result.valid:
+                st.session_state[confirmation_key] = mapping_signature
+            if st.session_state.get(confirmation_key) != mapping_signature:
+                confirmed = False
         if not result.valid:
             confirmed = False
             for error in result.errors:
@@ -72,17 +77,15 @@ if uploads:
         processed = apply_deduplication(normalized, retain_refunds=retain_refunds, retain_split_rows=retain_split, strategy="B" if dedup_strategy.startswith("B") else "A")
         duplicate_count = int(processed["疑似重复"].sum())
         st.info(f"疑似重复组涉及 {duplicate_count} 行；默认只标记，不自动删除。")
-        if not retain_split or not retain_refunds:
-            preview = processed[processed["处理结果"] == "删除"]
-            if len(preview):
-                st.warning(f"根据当前选项，将删除 {len(preview)} 行。请核对下方预览。")
-                st.dataframe(preview[["来源文件", "来源工作表", "来源行号", "订单号", "商品名称", "退款/状态", "处理原因"]], use_container_width=True, hide_index=True)
-            else:
-                st.success("当前选项不会删除任何行。")
-        if st.button("确认应用删除规则", disabled=retain_split and retain_refunds):
-            st.session_state["merged_data"] = kept_rows(processed)
-            st.success(f"已应用规则，保留 {len(st.session_state['merged_data'])} 行。")
-        current = st.session_state.get("merged_data", kept_rows(processed) if retain_split and retain_refunds else None)
+        preview = processed[processed["处理结果"].isin(["删除", "剔除"])]
+        if len(preview):
+            st.warning(f"当前规则将剔除 {len(preview)} 行，请核对预览后确认。")
+            st.dataframe(preview, use_container_width=True, hide_index=True)
+        import hashlib
+        result_signature = hashlib.sha256(processed.to_csv(index=False).encode()).hexdigest()
+        if len(preview) and st.button("确认应用删除规则"):
+            st.session_state["confirmed_result"] = result_signature
+        current = processed if not len(preview) or st.session_state.get("confirmed_result") == result_signature else None
         if current is not None:
             st.subheader("④ 预览与导出")
             st.dataframe(build_statistics(current), use_container_width=True, hide_index=True)

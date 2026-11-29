@@ -10,7 +10,7 @@ import unicodedata
 import pandas as pd
 
 
-SUPPORTED_SUFFIXES = {".xlsx", ".xls"}
+SUPPORTED_SUFFIXES = {".xlsx", ".xls", ".csv"}
 CONFIG_PATH = Path(__file__).resolve().parents[1] / "config" / "field_aliases.json"
 
 
@@ -82,6 +82,15 @@ def _read_excel(source: str | Path | BinaryIO, file_name: str) -> dict[str, pd.D
     suffix = Path(file_name).suffix.lower()
     if suffix not in SUPPORTED_SUFFIXES:
         raise ValueError(f"不支持的文件格式：{file_name}，仅支持 .xlsx 或 .xls")
+    if suffix == ".csv":
+        for encoding in ("utf-8-sig", "gb18030"):
+            if hasattr(source, "seek"):
+                source.seek(0)
+            try:
+                return {"CSV内容": pd.read_csv(source, encoding=encoding, dtype=object)}
+            except UnicodeDecodeError:
+                continue
+        raise ValueError("CSV 编码无法识别，请另存为 UTF-8 CSV")
     if suffix == ".xls":
         try:
             return pd.read_excel(source, sheet_name=None, engine="xlrd")
